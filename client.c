@@ -5,10 +5,25 @@
 #include<sys/socket.h>
 #include<netinet/in.h>
 #include<arpa/inet.h>
+#include<pthread.h>
+
+void *receive_messages(void *socket_desc){
+  int sock = *(int *)socket_desc;
+  char buffer[1024];
+  int read_size;
+
+  while((read_size = recv(sock,buffer,1024,0)) > 0){
+    buffer[read_size] = '\0';
+    printf("%s",buffer);
+  }
+  return 0;
+}
 
 int main(int argc,char** argv){
 
   int sockfd = socket(AF_INET,SOCK_STREAM,0);
+  char message[1024];
+  pthread_t receiver_thread;
 
   struct sockaddr_in c_addr;
   c_addr.sin_family = AF_INET;
@@ -22,6 +37,13 @@ int main(int argc,char** argv){
   }
 
   printf("connected to 127.0.0.1\n");
+
+  pthread_create(&receiver_thread,NULL,receive_messages, (void *)&sockfd);
+  pthread_detach(receiver_thread);
+
+  while(fgets(message,1024,stdin) != NULL){
+    send(sockfd,message,strlen(message),0);
+  }
 
   close(sockfd);
 
