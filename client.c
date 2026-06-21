@@ -6,6 +6,42 @@
 #include<netinet/in.h>
 #include<arpa/inet.h>
 #include<pthread.h>
+#include<poll.h>
+
+#define BUFFER_SIZE 1024
+
+struct pollfd fds[1];
+
+void server_con(int sock_fd){
+  char buffer[BUFFER_SIZE];
+
+  fds[0].fd = sock_fd;
+  fds[0].events = POLLIN;
+
+  printf("Connected to server. Type messages below:\n");
+
+  while(1){
+    printf("> ");
+    fflush(stdout);//standard out stream 
+
+    if (fgets(buffer,BUFFER_SIZE,stdin) == NULL){
+      break;
+    }
+
+    send(sock_fd,buffer,strlen(buffer),0);
+
+    int ret = poll(fds,1,1000);
+
+    if (ret > 0 && (fds[0].revents & POLLIN)){
+      memset(buffer,0,BUFFER_SIZE);
+      int bytes_received = recv(sock_fd,buffer,BUFFER_SIZE-1,0);
+      if (bytes_received > 0){
+        printf("Server echoed: %s",buffer);
+      }
+    }
+  }
+
+}
 
 void *receive_messages(void *socket_desc){
   int sock = *(int *)socket_desc;
@@ -44,6 +80,8 @@ int main(int argc,char** argv){
   while(fgets(message,1024,stdin) != NULL){
     send(sockfd,message,strlen(message),0);
   }
+
+  server_con(sockfd);
 
   close(sockfd);
 
