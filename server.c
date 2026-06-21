@@ -8,8 +8,9 @@
 
 #define BUFFER_SIZE 1024
 
+struct pollfd fds[2];
+
 void handle_t_soc(int sock_fd){
-  struct pollfd fds[1];
   char buffer[BUFFER_SIZE];
 
   //monitor standard input to read
@@ -51,10 +52,41 @@ void handle_t_soc(int sock_fd){
       break;
     }
   }
-}  
+}
+
+void reme(int client_fd){//reme receive message
+  char buffer[BUFFER_SIZE];
+
+  fds[0].fd = client_fd;
+  fds[0].events = POLLIN;
+
+  while(1){
+    int ret = poll(fds,1,-1);
+
+    if (ret < 0){
+      perror("poll error");
+      break;
+    }
+    if(fds[0].revents & POLLIN){
+      memset(buffer,0,BUFFER_SIZE);
+      int bytes_received = recv(client_fd,buffer,BUFFER_SIZE-1,0);
+
+      if(bytes_received <= 0){
+        if (bytes_received == 0){
+          printf("Client disconnected.\n");
+        }else{
+          perror("Recv error");
+        }
+        break;
+      }
+      printf("Received: %s",buffer);
+    }
+  }
+}
 
 int main(int argc,char** argv){
   int sockfd = socket(AF_INET,SOCK_STREAM,0);
+
 
   struct sockaddr_in addr;
   addr.sin_family = AF_INET;
@@ -69,6 +101,11 @@ int main(int argc,char** argv){
   int clientfd = accept(sockfd,(struct sockaddr *)&addr,&addrs);
 
   handle_t_soc(sockfd);
+  reme(clientfd);
+
+  close(clientfd);
+  close(sockfd);
+
 
 
   return 0;
